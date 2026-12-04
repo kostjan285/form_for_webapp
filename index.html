@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Заявка</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg:      var(--tg-theme-secondary-bg-color, #f1f3f6);
+    --card:    var(--tg-theme-bg-color, #ffffff);
+    --text:    var(--tg-theme-text-color, #1b1f27);
+    --hint:    var(--tg-theme-hint-color, #7b8494);
+    --accent:  var(--tg-theme-button-color, #2481cc);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --line:    color-mix(in srgb, var(--hint) 28%, transparent);
+    --error:   #e5484d;
+    --radius:  14px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { margin: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+    -webkit-text-size-adjust: 100%;
+  }
+
+  main { max-width: 480px; margin: 0 auto; }
+
+  h1 {
+    font-size: 24px;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin: 8px 4px 4px;
+  }
+
+  .lead { color: var(--hint); font-size: 14px; margin: 0 4px 20px; }
+
+  form {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 20px 16px 8px;
+  }
+
+  .field { margin-bottom: 18px; }
+
+  label, .label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--hint);
+    margin-bottom: 6px;
+  }
+
+  input[type="text"],
+  input[type="date"] {
+    width: 100%;
+    height: 48px;
+    padding: 0 14px;
+    font: inherit;
+    color: var(--text);
+    background: transparent;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  input[type="date"] { min-height: 48px; }
+
+  textarea {
+    width: 100%;
+    min-height: 120px;
+    padding: 12px 14px;
+    font: inherit;
+    line-height: 1.4;
+    color: var(--text);
+    background: transparent;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    outline: none;
+    resize: vertical;
+    transition: border-color .15s, box-shadow .15s;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  input[readonly] {
+    background: color-mix(in srgb, var(--hint) 12%, transparent);
+    border-color: transparent;
+    font-weight: 600;
+    cursor: default;
+  }
+  input[readonly]:focus { box-shadow: none; border-color: transparent; }
+
+  .counter {
+    text-align: right;
+    font-size: 12px;
+    color: var(--hint);
+    margin-top: 4px;
+  }
+
+  input::placeholder, textarea::placeholder { color: var(--hint); opacity: .7; }
+
+  input:focus, textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+
+  .invalid input, .invalid textarea { border-color: var(--error); }
+
+  .error {
+    display: none;
+    color: var(--error);
+    font-size: 13px;
+    margin-top: 6px;
+  }
+  .invalid .error { display: block; }
+
+  /* перемикач «Приїду на авто» */
+  .switch {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0 16px;
+    border-top: 1px solid var(--line);
+    cursor: pointer;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--text);
+    margin: 0;
+  }
+
+  .switch input { position: absolute; opacity: 0; pointer-events: none; }
+
+  .track {
+    flex: none;
+    width: 50px;
+    height: 30px;
+    border-radius: 15px;
+    background: var(--line);
+    position: relative;
+    transition: background .2s;
+  }
+
+  .track::after {
+    content: "";
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.25);
+    transition: transform .2s;
+  }
+
+  .switch input:checked + .track { background: var(--accent); }
+  .switch input:checked + .track::after { transform: translateX(20px); }
+  .switch input:focus-visible + .track {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+
+  /* поле номера авто: плавне розкриття */
+  .plate-wrap {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows .25s ease;
+  }
+  .plate-wrap.open { grid-template-rows: 1fr; }
+  .plate-wrap > div { overflow: hidden; }
+  .plate-wrap .field { margin: 2px 2px 18px; }
+
+  .plate {
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  /* кнопка для перевірки у звичайному браузері */
+  .submit {
+    display: none;
+    width: 100%;
+    height: 50px;
+    margin: 4px 0 12px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--accent);
+    color: var(--accent-text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  body.no-telegram .submit { display: block; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Нова заявка</h1>
+  <p class="lead">Заповніть дані та натисніть «Надіслати».</p>
+
+  <form id="form" novalidate autocomplete="off">
+    <div class="field" id="f-date">
+      <label for="date">Дата</label>
+      <input id="date" name="date" type="date">
+      <div class="error">Оберіть дату з календаря.</div>
+    </div>
+
+    <div class="field" id="f-subject">
+      <label for="subject">Тема</label>
+      <input id="subject" name="subject" type="text" maxlength="150"
+             placeholder="Коротко: про що звернення">
+      <div class="error">Вкажіть тему (щонайменше 3 символи).</div>
+    </div>
+
+    <div class="field" id="f-desc">
+      <label for="desc">Опис</label>
+      <textarea id="desc" name="desc" maxlength="1500"
+                placeholder="Опишіть детальніше: що сталося, де, що потрібно зробити"></textarea>
+      <div class="counter"><span id="descCount">0</span> / 1500</div>
+      <div class="error" id="descError">Опишіть детальніше (щонайменше 10 символів).</div>
+    </div>
+
+    <label class="switch" for="hasCar">
+      Приїду на авто
+      <input id="hasCar" type="checkbox">
+      <span class="track" aria-hidden="true"></span>
+    </label>
+
+    <div class="plate-wrap" id="plateWrap">
+      <div>
+        <div class="field" id="f-car">
+          <label for="car">Номер авто</label>
+          <input id="car" name="car" type="text" class="plate" placeholder="AA1234BB"
+                 maxlength="10" autocapitalize="characters" spellcheck="false">
+          <div class="error">Перевірте номер: наприклад, AA1234BB.</div>
+        </div>
+      </div>
+    </div>
+
+    <button type="submit" class="submit">Надіслати</button>
+  </form>
+</main>
+
+<script>
+(function () {
+  const tg = window.Telegram && Telegram.WebApp;
+  // initData порожній, якщо Mini App відкрито кнопкою клавіатури, тому дивимось на platform
+  const inTelegram = !!(tg && tg.platform && tg.platform !== 'unknown');
+
+  const $ = id => document.getElementById(id);
+  const form = $('form'), date = $('date'),
+        subject = $('subject'), desc = $('desc'), descCount = $('descCount'),
+        hasCar = $('hasCar'), car = $('car'), plateWrap = $('plateWrap');
+
+  desc.addEventListener('input', () => { descCount.textContent = desc.value.length; });
+
+  // Дата: не раніше сьогоднішньої (локальний час)
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  date.min = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+  // Номер авто: великі літери, без пробілів і дефісів,
+  // кириличні літери, схожі на латиницю, приводимо до латиниці
+  const CYR2LAT = { 'А':'A','В':'B','С':'C','Е':'E','Н':'H','І':'I','К':'K',
+                    'М':'M','О':'O','Р':'P','Т':'T','Х':'X' };
+  car.addEventListener('input', () => {
+    car.value = car.value.toUpperCase()
+      .replace(/[\s-]/g, '')
+      .replace(/[А-ЯІ]/g, ch => CYR2LAT[ch] || ch);
+  });
+
+  hasCar.addEventListener('change', () => {
+    plateWrap.classList.toggle('open', hasCar.checked);
+    if (hasCar.checked) setTimeout(() => car.focus(), 250);
+    else setInvalid('f-car', false);
+  });
+
+  function setInvalid(id, bad) { $(id).classList.toggle('invalid', bad); }
+
+  function validate() {
+    const okDate = !!date.value && date.value >= date.min;
+    // 2 літери + 4 цифри + 2 літери; або будь-який номер 4–10 символів
+    const okCar  = !hasCar.checked ||
+                   /^[A-Z]{2}\d{4}[A-Z]{2}$/.test(car.value) ||
+                   /^[A-Z0-9]{4,10}$/.test(car.value);
+
+    $('descError').textContent = 'Опишіть детальніше (щонайменше 10 символів).';
+    const okSubject = subject.value.trim().length >= 3;
+    const okDesc    = desc.value.trim().length >= 10;
+
+    setInvalid('f-date', !okDate);
+    setInvalid('f-subject', !okSubject);
+    setInvalid('f-desc', !okDesc);
+    setInvalid('f-car', !okCar);
+
+    if (!okDate) date.focus();
+    else if (!okSubject) subject.focus();
+    else if (!okDesc) desc.focus();
+    else if (!okCar) car.focus();
+
+    return okDate && okSubject && okDesc && okCar;
+  }
+
+  function send() {
+    if (!validate()) {
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+      return;
+    }
+    const payload = {
+      date:        date.value,                  // YYYY-MM-DD
+      subject:     subject.value.trim().replace(/\s+/g, ' '),
+      description: desc.value.trim(),
+      car:         hasCar.checked ? car.value : ''
+    };
+    const json = JSON.stringify(payload);
+    // sendData приймає не більше 4096 байт (кирилиця = 2 байти на символ)
+    if (new Blob([json]).size > 4096) {
+      setInvalid('f-desc', true);
+      $('descError').textContent = 'Опис завеликий. Скоротіть його.';
+      desc.focus();
+      return;
+    }
+    if (inTelegram) {
+      tg.sendData(json);                        // форма закриється сама
+    } else {
+      console.log('Дані форми:', payload);
+      alert('Telegram не виявлено. Дані у консолі браузера.');
+    }
+  }
+
+  form.addEventListener('submit', e => { e.preventDefault(); send(); });
+
+  // Прибираємо червону рамку, щойно користувач виправляє поле
+  [['date','f-date'],['subject','f-subject'],['desc','f-desc'],['car','f-car']].forEach(([i, f]) =>
+    $(i).addEventListener('input', () => setInvalid(f, false)));
+
+  if (inTelegram) {
+    tg.ready();
+    tg.expand();
+    tg.MainButton.setText('Надіслати');
+    tg.MainButton.show();
+    tg.MainButton.onClick(send);
+  } else {
+    document.body.classList.add('no-telegram');
+  }
+})();
+</script>
+</body>
+</html>
